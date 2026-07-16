@@ -15,6 +15,7 @@ library(stringr)
 library(shinythemes)
 library(writexl)
 library(gridExtra)
+library(leaflet)
 
 
 
@@ -499,6 +500,24 @@ ui <- fluidPage(
   
   titlePanel("Coordinate Converter"),
   
+  tags$p(
+    style = "
+    max-width: 900px;
+    margin-top: -5px;
+    margin-bottom: 5px;
+    font-size: 16px;
+    color: #444444;
+    line-height: 1.5;
+  ",
+    paste(
+      "Convert latitude and longitude coordinates between Decimal Degrees (DD),",
+      "Degrees Decimal Minutes (DDM), and Degrees Minutes Seconds (DMS).",
+      "Enter one or multiple coordinate pairs in either sytem to convert to other systems"
+    )
+  ),
+  
+  br(),
+  
   tags$div(
     style = "
       margin-top: -10px;
@@ -514,6 +533,15 @@ ui <- fluidPage(
     
     sidebarPanel(
       
+      helpText(
+        "Paste one or several coordinates into each field.",
+        tags$br(),
+        "Each latitude must have a corresponding longitude on the same line.",
+        tags$br(),
+        "You can copy and paste entire columns directly from Excel."
+      ),
+      
+      
       textAreaInput(
         inputId = "latitude",
         label = "Latitude",
@@ -526,6 +554,7 @@ ui <- fluidPage(
         rows = 8,
         width = "100%"
       ),
+      
       
       textAreaInput(
         inputId = "longitude",
@@ -561,26 +590,35 @@ ui <- fluidPage(
       
       downloadButton(
         outputId = "download_table",
-        label = "Download converted coordinates"
+        label = "Download Table"
       ),
       
       br(),
       br(),
       
-      helpText(
-        "Paste one or several coordinates into each field.",
-        tags$br(),
-        "Each latitude must have a corresponding longitude on the same line.",
-        tags$br(),
-        "You can copy and paste entire columns directly from Excel."
-      )
+      # helpText(
+      #   "Paste one or several coordinates into each field.",
+      #   tags$br(),
+      #   "Each latitude must have a corresponding longitude on the same line.",
+      #   tags$br(),
+      #   "You can copy and paste entire columns directly from Excel."
+      # )
     ),
     
     mainPanel(
       
       h3("Converted coordinates"),
       
-      tableOutput("conversion_table")
+      tableOutput("conversion_table"),
+      
+      br(),
+      
+      h3("Map"),
+      
+      leafletOutput(
+        outputId = "coordinate_map",
+        height = "500px"
+      )
     )
   )
 )
@@ -635,6 +673,108 @@ server <- function(input, output, session) {
   rownames = FALSE,
   digits = 12
   )
+  
+  
+  output$coordinate_map <- renderLeaflet({
+    
+    result <- conversion_result()
+    
+    req(result)
+    
+    map_data <- data.frame(
+      Latitude = as.numeric(result$Latitude_DD),
+      Longitude = as.numeric(result$Longitude_DD)
+    )
+    
+    map_data <- map_data[
+      is.finite(map_data$Latitude) &
+        is.finite(map_data$Longitude),
+      ,
+      drop = FALSE
+    ]
+    
+    req(nrow(map_data) > 0)
+    
+    map_data$Point <- seq_len(nrow(map_data))
+    
+    map_data$popup_text <- paste0(
+      "<strong>Point ",
+      map_data$Point,
+      "</strong><br>",
+      "Latitude: ",
+      map_data$Latitude,
+      "<br>",
+      "Longitude: ",
+      map_data$Longitude
+    )
+    
+    coordinate_map <- leaflet(
+      data = map_data
+    ) |>
+      
+      addProviderTiles(
+        provider = providers$Esri.WorldImagery,
+        group = "Satellite"
+      ) |>
+      
+      addProviderTiles(
+        provider = providers$Esri.WorldTopoMap,
+        group = "Topographic"
+      ) |>
+      
+      addProviderTiles(
+        provider = providers$OpenStreetMap,
+        group = "Street map"
+      ) |>
+      
+      addMarkers(
+        lng = ~Longitude,
+        lat = ~Latitude,
+        label = ~paste("Point", Point),
+        popup = ~popup_text,
+        group = "Coordinates"
+      ) |>
+      
+      addLayersControl(
+        baseGroups = c(
+          "Satellite",
+          "Topographic",
+          "Street map"
+        ),
+        overlayGroups = "Coordinates",
+        options = layersControlOptions(
+          collapsed = FALSE
+        )
+      )
+    
+    if (
+      nrow(map_data) == 1 ||
+      (
+        length(unique(map_data$Latitude)) == 1 &&
+        length(unique(map_data$Longitude)) == 1
+      )
+    ) {
+      
+      coordinate_map <- coordinate_map |>
+        setView(
+          lng = map_data$Longitude[1],
+          lat = map_data$Latitude[1],
+          zoom = 10
+        )
+      
+    } else {
+      
+      coordinate_map <- coordinate_map |>
+        fitBounds(
+          lng1 = min(map_data$Longitude),
+          lat1 = min(map_data$Latitude),
+          lng2 = max(map_data$Longitude),
+          lat2 = max(map_data$Latitude)
+        )
+    }
+    
+    coordinate_map
+  })
   
   
   output$download_table <- downloadHandler(
