@@ -1,0 +1,7 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+R/00_test.R
+R/helper_functions.R
+www
