@@ -795,12 +795,12 @@ server <- function(input, output, session) {
       
       req(result)
       
+      
       if (input$download_format == "csv") {
         
-        write.csv(
+        readr::write_excel_csv(
           result,
           file = file,
-          row.names = FALSE,
           na = ""
         )
         
@@ -813,8 +813,6 @@ server <- function(input, output, session) {
       }
     }
   )
-  
-  
 }
 
 

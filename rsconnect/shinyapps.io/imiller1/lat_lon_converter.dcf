@@ -5,7 +5,7 @@ account: imiller1
 server: shinyapps.io
 hostUrl: https://api.shinyapps.io/v1
 appId: 17615138
-bundleId: 12273951
+bundleId: 12494913
 url: https://imiller1.shinyapps.io/lat_lon_converter/
 version: 1
 asMultiple: FALSE
